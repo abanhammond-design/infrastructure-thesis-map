@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Infrastructure Thesis: Framework Map</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#12121e;color:#ede5d8;font-family:'DM Sans',system-ui,sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+.header{padding:16px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0}
+.header h1{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.header p{font-size:12px;color:#6a6270;margin-top:2px}
+.tabs{display:flex;gap:2px;background:rgba(255,255,255,.04);border-radius:8px;padding:3px}
+.tabs button{padding:7px 16px;border-radius:6px;border:none;cursor:pointer;font-size:12px;font-weight:500;background:transparent;color:#6a6270;font-family:inherit;transition:all .2s}
+.tabs button.active{background:rgba(240,192,120,.15);color:#F0C078}
+.main{flex:1;display:flex;overflow:hidden;position:relative}
+.view{display:none;width:100%;height:100%;overflow:hidden;position:relative}
+.view.active{display:block}
+.legend{position:absolute;bottom:16px;left:16px;display:flex;flex-wrap:wrap;gap:5px;max-width:640px;z-index:10}
+.legend button{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:6px;border:none;cursor:pointer;font-family:inherit;font-size:11px;font-weight:500;transition:all .2s}
+.legend button .dot{width:8px;height:8px;border-radius:50%;border:1.5px solid}
+.hint{position:absolute;top:16px;right:16px;font-size:11px;color:#4a4450;font-style:italic;z-index:10}
+.detail{position:absolute;top:0;right:0;width:340px;height:100%;background:rgba(18,18,30,.97);border-left:1px solid rgba(240,192,120,.15);padding:22px 20px;overflow-y:auto;z-index:20;display:none;animation:slideIn .2s ease}
+.detail.open{display:block}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+.detail .close{position:absolute;top:14px;right:16px;background:none;border:none;color:#8a8090;font-size:22px;cursor:pointer}
+.detail .cat-badge{display:inline-block;padding:3px 12px;border-radius:5px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin-bottom:12px}
+.detail h3{font-size:18px;font-weight:600;line-height:1.3;margin-bottom:8px}
+.detail .status{display:inline-block;padding:3px 10px;border-radius:4px;font-size:11px;margin-right:6px;margin-bottom:14px}
+.detail .desc{font-size:13.5px;line-height:1.65;color:#b8b0a4;margin-bottom:20px}
+.detail .section-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.detail .conf-tag{padding:5px 12px;margin-bottom:5px;border-radius:5px;font-size:12px}
+.detail .conn{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12.5px;color:#b8b0a4}
+.detail .conn .dir{font-weight:600}
+.detail .conn .type{color:#666;font-size:10px;font-style:italic;margin-left:auto}
+.gantt{padding:24px 32px;overflow-y:auto;height:100%}
+.gantt .track-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+.gantt .bar-row{position:relative;height:28px;margin-bottom:5px}
+.gantt .bar{position:absolute;height:22px;border-radius:5px;display:flex;align-items:center;padding-left:10px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conf-view{padding:24px 32px;overflow-y:auto;height:100%}
+.conf-view h3{font-size:17px;font-weight:600;margin-bottom:4px}
+.conf-view .date{font-size:12px;margin-bottom:4px}
+.conf-view .loc{font-size:11px;color:#6a6270;margin-bottom:18px}
+.conf-view .col-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:14px}
+.conf-view .col-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.conf-view .col-item{font-size:12.5px;margin-bottom:6px;padding-left:12px;border-left:2px solid}
+.conf-view .tag{display:inline-block;padding:4px 12px;border-radius:5px;font-size:11.5px;margin:0 6px 6px 0}
+.pipeline-view{display:none;width:100%;height:100%;overflow:auto}
+.pipeline-view.active{display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body>
+
+<div class="header">
+<div>
+<h1>The Infrastructure Thesis</h1>
+<p>Framework Map</p>
+</div>
+<div class="tabs">
+<button class="active" onclick="switchView('web')">Spider Web</button>
+<button onclick="switchView('pipeline')">Architecture Pipeline</button>
+<button onclick="switchView('timeline')">Timeline</button>
+<button onclick="switchView('conferences')">Conference Testing</button>
+</div>
+</div>
+
+<div class="main">
+
+<!-- SPIDER WEB -->
+<div id="view-web" class="view active">
+<svg id="web-svg" width="100%" height="100%"></svg>
+<div class="legend" id="legend"></div>
+<div class="hint" id="hint">Click any node for details. Hover to trace connections.</div>
+<div class="detail" id="detail">
+<button class="close" onclick="closeDetail()">&#10005;</button>
+<div id="detail-content"></div>
+</div>
+</div>
+
+<!-- ARCHITECTURE PIPELINE -->
+<div id="view-pipeline" class="view pipeline-view">
+<svg width="90%" viewBox="0 0 680 720" style="max-width:720px">
+<defs><marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<text fill="#ede5d8" font-family="DM Sans,sans-serif" font-size="16" font-weight="600" x="340" y="30" text-anchor="middle">Architecture pipeline</text>
+<!-- INPUTS -->
+<rect x="40" y="50" width="170" height="44" rx="8" fill="rgba(184,168,232,.12)" stroke="#B8A8E8" stroke-width=".5"/><text fill="#B8A8E8" font-family="DM Sans" font-size="14" font-weight="500" x="125" y="76" text-anchor="middle">Conferences</text>
+<rect x="255" y="50" width="170" height="44" rx="8" fill="rgba(184,168,232,.12)" stroke="#B8A8E8" stroke-width=".5"/><text fill="#B8A8E8" font-family="DM Sans" font-size="14" font-weight="500" x="340" y="76" text-anchor="middle">Literature</text>
+<rect x="470" y="50" width="170" height="44" rx="8" fill="rgba(184,168,232,.12)" stroke="#B8A8E8" stroke-width=".5"/><text fill="#B8A8E8" font-family="DM Sans" font-size="14" font-weight="500" x="555" y="76" text-anchor="middle">Engagements</text>
+<line x1="125" y1="94" x2="125" y2="120" stroke="#8a8090" stroke-width="1" marker-end="url(#arr2)"/><line x1="340" y1="94" x2="340" y2="120" stroke="#8a8090" stroke-width="1" marker-end="url(#arr2)"/><line x1="555" y1="94" x2="555" y2="120" stroke="#8a8090" stroke-width="1" marker-end="url(#arr2)"/>
+<!-- PROCESSING -->
+<rect x="80" y="124" width="520" height="56" rx="8" fill="rgba(200,188,172,.1)" stroke="#C8BCAC" stroke-width=".5"/><text fill="#C8BCAC" font-family="DM Sans" font-size="14" font-weight="500" x="340" y="147" text-anchor="middle">Research processing</text><text fill="#8a8090" font-family="DM Sans" font-size="12" x="340" y="167" text-anchor="middle">Analyze through framework, cite properly, convert to findings</text>
+<line x1="340" y1="180" x2="340" y2="210" stroke="#8a8090" stroke-width="1" marker-end="url(#arr2)"/>
+<!-- FRAMEWORK CONTAINER -->
+<rect x="50" y="214" width="580" height="170" rx="20" fill="rgba(92,214,210,.06)" stroke="#5CD6D2" stroke-width=".5"/><text fill="#5CD6D2" font-family="DM Sans" font-size="14" font-weight="600" x="340" y="240" text-anchor="middle">The framework</text>
+<rect x="80" y="256" width="240" height="56" rx="8" fill="rgba(92,214,210,.1)" stroke="#5CD6D244" stroke-width=".5"/><text fill="#5CD6D2" font-family="DM Sans" font-size="13" font-weight="500" x="200" y="278" text-anchor="middle">Definition of terms</text><text fill="#7a9e9c" font-family="DM Sans" font-size="11" x="200" y="298" text-anchor="middle">Conceptual + operational</text>
+<rect x="360" y="256" width="240" height="56" rx="8" fill="rgba(255,140,105,.1)" stroke="#FF8C6944" stroke-width=".5"/><text fill="#FF8C69" font-family="DM Sans" font-size="13" font-weight="500" x="480" y="278" text-anchor="middle">Mechanism library</text><text fill="#b07860" font-family="DM Sans" font-size="11" x="480" y="298" text-anchor="middle">Diagnostic tests</text>
+<rect x="140" y="328" width="180" height="44" rx="8" fill="rgba(92,214,210,.1)" stroke="#5CD6D244" stroke-width=".5"/><text fill="#5CD6D2" font-family="DM Sans" font-size="13" font-weight="500" x="230" y="354" text-anchor="middle">Core questions</text>
+<line x1="320" y1="350" x2="350" y2="350" stroke="#F0C078" stroke-width="1" marker-end="url(#arr2)"/>
+<rect x="354" y="328" width="220" height="44" rx="8" fill="rgba(240,192,120,.12)" stroke="#F0C07844" stroke-width=".5"/><text fill="#F0C078" font-family="DM Sans" font-size="13" font-weight="600" x="464" y="354" text-anchor="middle">Authority question</text>
+<line x1="230" y1="384" x2="230" y2="424" stroke="#8a8090" stroke-width="1" marker-end="url(#arr2)"/><line x1="464" y1="384" x2="464" y2="424" stroke="#8a8090" stroke-width="1" marker-end="url(#arr2)"/>
+<!-- DEEP DIVES & APPLICATIONS -->
+<rect x="70" y="428" width="320" height="80" rx="8" fill="rgba(126,207,146,.1)" stroke="#7ECF92" stroke-width=".5"/><text fill="#7ECF92" font-family="DM Sans" font-size="14" font-weight="500" x="230" y="454" text-anchor="middle">Deep dives</text><text fill="#6a9a74" font-family="DM Sans" font-size="11" x="230" y="474" text-anchor="middle">Structural shifts · Connective infra</text><text fill="#6a9a74" font-family="DM Sans" font-size="11" x="230" y="492" text-anchor="middle">Capital · Technology · Governance · Sports</text>
+<rect x="420" y="428" width="210" height="80" rx="8" fill="rgba(126,207,146,.1)" stroke="#7ECF92" stroke-width=".5"/><text fill="#7ECF92" font-family="DM Sans" font-size="14" font-weight="500" x="525" y="454" text-anchor="middle">Applications</text><text fill="#6a9a74" font-family="DM Sans" font-size="11" x="525" y="474" text-anchor="middle">Study · Advise</text><text fill="#6a9a74" font-family="DM Sans" font-size="11" x="525" y="492" text-anchor="middle">Evaluate for self</text>
+<line x1="230" y1="508" x2="230" y2="540" stroke="#8a8090" stroke-width="1" marker-end="url(#arr2)"/><line x1="525" y1="508" x2="525" y2="540" stroke="#8a8090" stroke-width="1" marker-end="url(#arr2)"/>
+<!-- OUTPUTS -->
+<rect x="40" y="544" width="140" height="44" rx="8" fill="rgba(240,192,120,.1)" stroke="#F0C07844" stroke-width=".5"/><text fill="#F0C078" font-family="DM Sans" font-size="13" font-weight="500" x="110" y="570" text-anchor="middle">White papers</text>
+<rect x="200" y="544" width="140" height="44" rx="8" fill="rgba(240,192,120,.1)" stroke="#F0C07844" stroke-width=".5"/><text fill="#F0C078" font-family="DM Sans" font-size="13" font-weight="500" x="270" y="570" text-anchor="middle">Placements</text>
+<rect x="360" y="544" width="140" height="44" rx="8" fill="rgba(240,192,120,.1)" stroke="#F0C07844" stroke-width=".5"/><text fill="#F0C078" font-family="DM Sans" font-size="13" font-weight="500" x="430" y="570" text-anchor="middle">Advisory</text>
+<rect x="520" y="544" width="140" height="44" rx="8" fill="rgba(240,192,120,.1)" stroke="#F0C07844" stroke-width=".5"/><text fill="#F0C078" font-family="DM Sans" font-size="13" font-weight="500" x="590" y="570" text-anchor="middle">Fellowships</text>
+<!-- FEEDBACK -->
+<path d="M640 566 L658 566 L658 72 L644 72" fill="none" stroke="#6a6270" stroke-width=".5" stroke-dasharray="4 3" marker-end="url(#arr2)"/>
+<text fill="#6a6270" font-family="DM Sans" font-size="11" x="650" y="320" text-anchor="middle" transform="rotate(-90,650,320)">Feedback loop</text>
+<!-- LIBERATION ECONOMICS -->
+<rect x="200" y="630" width="280" height="56" rx="8" fill="rgba(255,140,105,.1)" stroke="#FF8C69" stroke-width=".5"/><text fill="#FF8C69" font-family="DM Sans" font-size="14" font-weight="500" x="340" y="652" text-anchor="middle">Liberation economics</text><text fill="#b07860" font-family="DM Sans" font-size="11" x="340" y="672" text-anchor="middle">Standalone theoretical ground</text>
+<path d="M340 630 L340 610 L50 610 L50 300 L78 300" fill="none" stroke="#6a6270" stroke-width=".5" stroke-dasharray="4 3" marker-end="url(#arr2)"/>
+<text fill="#6a6270" font-family="DM Sans" font-size="10" x="56" y="470" text-anchor="middle" transform="rotate(-90,56,470)">Informs</text>
+<!-- BIBLIOGRAPHY -->
+<rect x="40" y="630" width="140" height="56" rx="8" fill="rgba(200,188,172,.08)" stroke="#C8BCAC44" stroke-width=".5"/><text fill="#C8BCAC" font-family="DM Sans" font-size="13" font-weight="500" x="110" y="652" text-anchor="middle">Annotated</text><text fill="#C8BCAC" font-family="DM Sans" font-size="13" font-weight="500" x="110" y="672" text-anchor="middle">bibliography</text>
+<path d="M110 630 L110 592" fill="none" stroke="#6a6270" stroke-width=".5" stroke-dasharray="4 3" marker-end="url(#arr2)"/>
+</svg>
+</div>
+
+<!-- TIMELINE -->
+<div id="view-timeline" class="view">
+<div class="gantt" id="gantt-content"></div>
+</div>
+
+<!-- CONFERENCES -->
+<div id="view-conferences" class="view">
+<div class="conf-view" id="conf-content"></div>
+</div>
+
+</div>
+
+<script>
+const CAT={core:{label:'Core Framework',color:'#F0C078'},mechanism:{label:'Mechanisms',color:'#FF8C69'},application:{label:'Applications',color:'#5CD6D2'},deepdive:{label:'Deep Dives',color:'#72B4E8'},thread:{label:'Open Threads',color:'#B8A8E8'},conference:{label:'Conferences',color:'#7ECF92'},instrument:{label:'Shared Instruments',color:'#C8BCAC'},strategic:{label:'Strategic Tracks',color:'#E8949C'}};
+const NODES=[
+{id:'infra_def',label:'Infrastructure Definition',cat:'core',status:'confirmed',desc:'Feedback loop between rules and outcomes, operating at systemic, institutional, and material levels simultaneously.',conf:['aeo']},
+{id:'three_types',label:'Three Infrastructure Types',cat:'core',status:'confirmed',desc:'Systemic (rules, incentives, power), Institutional (organizations, funds, governance), Material (physical and digital systems).'},
+{id:'feedback_loop',label:'The Feedback Loop',cat:'core',status:'confirmed',desc:'The three types reinforce or undermine each other. Outcomes of extraction get used as proof the system works.'},
+{id:'authority',label:'Authority Question',cat:'core',status:'developing',desc:'Who holds authority to set the rules, and what happens when it is suppressed, delegated, captured, or never recognized? Terminology not finalized.',urgent:true,conf:['aeo','eo_forum']},
+{id:'core_qs',label:'Three Core Questions',cat:'core',status:'confirmed',desc:'1. Where is connective tissue? 2. Extractive or generative? 3. What can be built so it serves rather than extracts?'},
+{id:'substrate_capture',label:'Substrate Capture',cat:'mechanism',status:'confirmed',desc:'Private entity owns both substrate and service. All three infrastructure types consolidate under one owner. Diagnosis itself is usually delegated.',conf:['aeo']},
+{id:'delegation_capture',label:'Delegation Capture',cat:'mechanism',status:'confirmed',desc:'Connective infrastructure functions but accountability runs upward to funders, not outward to communities.',conf:['aeo','eo_forum']},
+{id:'innov_survival',label:'Innovation vs Survival Adoption',cat:'mechanism',status:'developing',desc:'Same tool, different register. Innovation when there is margin; survival when there is none.',conf:['aeo']},
+{id:'enhance_replace',label:'Enhancement vs Replacement',cat:'mechanism',status:'developing',desc:'Deployment-path test. Same tech either augments workers or removes them. Path set by who holds authority.',conf:['aeo','eo_forum']},
+{id:'account_dissolve',label:'Accountability Dissolution',cat:'mechanism',status:'developing',desc:'AI agents dissolve accountability structures relationships used to carry. Extraction of accountability itself.',conf:['aeo']},
+{id:'human_loop',label:'Human in the Loop',cat:'mechanism',status:'developing',desc:'Where in an automated loop human authority is preserved or surrendered.',conf:['aeo']},
+{id:'app1',label:'App 1: Community Wealth',cat:'application',status:'established',desc:'The existing Notion framework. Most developed application. Original surface the stencil was pressed against.'},
+{id:'app2',label:'App 2: Small Business',cat:'application',status:'developing',desc:'AEO Summit reading. Intermediary pattern, representation vs visibility, legibility as structural condition.',conf:['aeo']},
+{id:'app3',label:'App 3: Athletes',cat:'application',status:'early',desc:'Athlete as small business with concentrated, time-bounded revenue. Community-controlled wealth infrastructure. Governance first.',conf:['aeo'],urgent:true},
+{id:'app4',label:'App 4: Employee Ownership',cat:'application',status:'early',desc:'Potential new surface from EO Forum. Ownership vs authority distinction. Dual-class models. Survival mode barrier.',conf:['eo_forum']},
+{id:'dd_structural',label:'Structural Shifts',cat:'deepdive',status:'established',desc:'How structural conditions have shifted over time. Silent erosion taxonomy.'},
+{id:'dd_connective',label:'Connective Infrastructure',cat:'deepdive',status:'established',desc:'The tissue between communities and the systems meant to serve them.'},
+{id:'dd_capital',label:'Capital & Investment',cat:'deepdive',status:'established',desc:'How capital flows, who captures returns, permanent capital architecture.'},
+{id:'dd_tech',label:'Technology as Infrastructure',cat:'deepdive',status:'established',desc:'Technology as infrastructure layer. AI across predictive, generative, agentic forms.'},
+{id:'dd_governance',label:'Governance',cat:'deepdive',status:'established',desc:'How governance structures embody or undermine the authority question.'},
+{id:'dd_sports',label:'Sports',cat:'deepdive',status:'early',desc:'Leagues as substrate owners, athlete advisory as intermediary capture, concentrated income, the Get Out problem.',urgent:true},
+{id:'t_legal',label:'Legal Infrastructure',cat:'thread',status:'open',desc:'Surfaced via Skye Perryman. Potentially a missing layer.'},
+{id:'t_imagination',label:'Imagination as Infrastructure',cat:'thread',status:'open',desc:'Ruha Benjamin. Could deepen the Overton Window dimension.'},
+{id:'t_earned_priv',label:'Earned Privilege',cat:'thread',status:'developing',desc:'Earned privilege misread as exemption from structural conditions.',conf:['aeo']},
+{id:'t_tech_black',label:'Tech Failing Black Communities',cat:'thread',status:'foundational',desc:'Not a case study but a claim the framework must be accountable to.',conf:['aeo']},
+{id:'t_union',label:'Small Biz Unionization',cat:'thread',status:'open',desc:'Structural alternative to intermediary-administered connective infrastructure.',conf:['aeo']},
+{id:'t_nonprofit',label:'Nonprofit Industrial Complex',cat:'thread',status:'developing',desc:'Nonprofits as misrouting connective infrastructure.'},
+{id:'t_fintech',label:'Fintech Deep Dive',cat:'thread',status:'pinned',desc:'Eight-dimension research. Technology does not disproportionately help excluded customers.',conf:['aeo']},
+{id:'t_protect',label:'Protection for Failing Forward',cat:'thread',status:'pinned',desc:'Structure may penalize honesty, producing trust deficit, producing invisibility.'},
+{id:'t_archetype',label:'Proactive Archetype Map',cat:'thread',status:'outstanding',desc:'Reactive version rejected April 7. Proactive replacement never completed.',urgent:true},
+{id:'c_aeo',label:'AEO Summit',cat:'conference',status:'confirmed',desc:'May 19, 2026. Six panels. Predicted and confirmed substrate and delegation capture.'},
+{id:'c_eo',label:'EO Ideas Forum',cat:'conference',status:'confirmed',desc:'June 2-3, 2026. Authority question confirmed independently across multiple speakers.'},
+{id:'i_toc',label:'Theory of Change',cat:'instrument',status:'established',desc:'Existing one stays as App 1 ToC. Becomes template for each application.'},
+{id:'i_pestle',label:'PESTLE',cat:'instrument',status:'established',desc:'Environmental scan. Existing one scans American economy. Each surface gets its own.'},
+{id:'i_futures',label:'Three Futures',cat:'instrument',status:'established',desc:'Future of work, community, livelihood. Generative horizon for the third core question.'},
+{id:'i_glossary',label:'Definition of Terms',cat:'instrument',status:'early',desc:'Conceptual and operational definitions. Not yet built.',urgent:true},
+{id:'s_justtech',label:'Just Tech Fellowship',cat:'strategic',status:'developing',desc:'SSRC. Deadline June 28. Entry: relational infrastructure gap across AI forms.',urgent:true},
+{id:'s_writing',label:'Writing Placements',cat:'strategic',status:'early',desc:'NPQ, SSIR, The Forge, Inequality.org. Placement-first over platform-first.'},
+{id:'s_dsu',label:'DSU Advisory',cat:'strategic',status:'developing',desc:'Delaware State Innovation Venture. Seven architectural principles developed.'},
+{id:'s_windfall',label:'Windfall Trust',cat:'strategic',status:'developing',desc:'AI economics nonprofit. Application submitted. Deric Cheng met at EO Forum.'}
+];
+const EDGES=[
+{s:'authority',t:'three_types',tp:'determines'},{s:'authority',t:'feedback_loop',tp:'determines'},{s:'three_types',t:'feedback_loop',tp:'constitutes'},{s:'core_qs',t:'authority',tp:'depends'},{s:'infra_def',t:'three_types',tp:'constitutes'},{s:'infra_def',t:'feedback_loop',tp:'constitutes'},
+{s:'substrate_capture',t:'authority',tp:'tests'},{s:'delegation_capture',t:'authority',tp:'tests'},{s:'enhance_replace',t:'authority',tp:'tests'},{s:'human_loop',t:'feedback_loop',tp:'refines'},{s:'account_dissolve',t:'substrate_capture',tp:'distinct'},{s:'human_loop',t:'account_dissolve',tp:'connects'},
+{s:'app2',t:'substrate_capture',tp:'confirms'},{s:'app2',t:'delegation_capture',tp:'confirms'},{s:'app2',t:'innov_survival',tp:'surfaced'},{s:'app3',t:'substrate_capture',tp:'applies'},{s:'app3',t:'authority',tp:'depends'},{s:'app4',t:'authority',tp:'confirms'},{s:'app4',t:'delegation_capture',tp:'confirms'},{s:'app4',t:'enhance_replace',tp:'connects'},
+{s:'dd_connective',t:'delegation_capture',tp:'houses'},{s:'dd_tech',t:'innov_survival',tp:'houses'},{s:'dd_tech',t:'account_dissolve',tp:'houses'},{s:'dd_capital',t:'substrate_capture',tp:'houses'},{s:'dd_capital',t:'app3',tp:'feeds'},{s:'dd_governance',t:'authority',tp:'houses'},{s:'dd_structural',t:'infra_def',tp:'grounds'},{s:'dd_sports',t:'app3',tp:'explores'},{s:'dd_sports',t:'substrate_capture',tp:'tests'},
+{s:'app1',t:'dd_structural',tp:'draws'},{s:'app1',t:'dd_connective',tp:'draws'},{s:'app1',t:'dd_capital',tp:'draws'},{s:'app1',t:'dd_tech',tp:'draws'},{s:'app1',t:'dd_governance',tp:'draws'},
+{s:'t_legal',t:'three_types',tp:'questions'},{s:'t_imagination',t:'dd_connective',tp:'deepens'},{s:'t_earned_priv',t:'delegation_capture',tp:'connects'},{s:'t_tech_black',t:'enhance_replace',tp:'grounds'},{s:'t_tech_black',t:'authority',tp:'grounds'},{s:'t_union',t:'delegation_capture',tp:'alternative'},{s:'t_nonprofit',t:'delegation_capture',tp:'connects'},{s:'t_fintech',t:'substrate_capture',tp:'tests'},{s:'t_fintech',t:'dd_capital',tp:'feeds'},
+{s:'c_aeo',t:'app2',tp:'produced'},{s:'c_aeo',t:'app3',tp:'produced'},{s:'c_aeo',t:'innov_survival',tp:'surfaced'},{s:'c_aeo',t:'account_dissolve',tp:'surfaced'},{s:'c_aeo',t:'t_earned_priv',tp:'surfaced'},{s:'c_eo',t:'app4',tp:'produced'},{s:'c_eo',t:'authority',tp:'confirmed'},
+{s:'s_justtech',t:'dd_tech',tp:'entry'},{s:'s_justtech',t:'innov_survival',tp:'foregrounds'},{s:'s_dsu',t:'dd_capital',tp:'applies'},{s:'s_dsu',t:'authority',tp:'applies'},{s:'s_windfall',t:'dd_tech',tp:'aligns'},{s:'s_writing',t:'app2',tp:'candidate'},{s:'s_writing',t:'app4',tp:'candidate'},
+{s:'i_toc',t:'app1',tp:'instance'},{s:'i_pestle',t:'app1',tp:'scans'},{s:'i_futures',t:'core_qs',tp:'shapes'},{s:'i_glossary',t:'authority',tp:'needs'}
+];
+
+const W=1100,H=750;
+const hiddenCats=new Set();
+let selectedNode=null,hoveredNode=null;
+const clusterTargets={core:{x:0,y:-20},mechanism:{x:-200,y:-120},application:{x:200,y:-120},deepdive:{x:-260,y:100},thread:{x:0,y:230},conference:{x:260,y:40},instrument:{x:-320,y:-10},strategic:{x:320,y:160}};
+const simNodes=NODES.map(n=>({...n,x:clusterTargets[n.cat].x+(Math.random()-.5)*80+W/2,y:clusterTargets[n.cat].y+(Math.random()-.5)*80+H/2}));
+const nodeMap={};simNodes.forEach(n=>nodeMap[n.id]=n);
+const simLinks=EDGES.filter(e=>nodeMap[e.s]&&nodeMap[e.t]).map(e=>({source:e.s,target:e.t,tp:e.tp}));
+const sim=d3.forceSimulation(simNodes).force('link',d3.forceLink(simLinks).id(d=>d.id).distance(100).strength(.3)).force('charge',d3.forceManyBody().strength(-300)).force('center',d3.forceCenter(W/2,H/2)).force('collision',d3.forceCollide(40)).force('cx',d3.forceX(d=>clusterTargets[d.cat].x+W/2).strength(.08)).force('cy',d3.forceY(d=>clusterTargets[d.cat].y+H/2).strength(.08)).stop();
+for(let i=0;i<400;i++)sim.tick();
+const pad=60,xs=simNodes.map(n=>n.x),ys=simNodes.map(n=>n.y),minX=Math.min(...xs)-pad,maxX=Math.max(...xs)+pad,minY=Math.min(...ys)-pad,maxY=Math.max(...ys)+pad;
+simNodes.forEach(n=>{n.x=pad+((n.x-minX)/(maxX-minX))*(W-2*pad);n.y=pad+((n.y-minY)/(maxY-minY))*(H-2*pad)});
+
+function getConnected(id){const s=new Set([id]);simLinks.forEach(l=>{const si=typeof l.source==='object'?l.source.id:l.source,ti=typeof l.target==='object'?l.target.id:l.target;if(si===id)s.add(ti);if(ti===id)s.add(si)});return s}
+
+function drawWeb(){
+const svg=document.getElementById('web-svg');
+svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+svg.innerHTML='<defs><filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+const conn=hoveredNode?getConnected(hoveredNode):null;
+simLinks.forEach(l=>{
+const s=typeof l.source==='object'?l.source:nodeMap[l.source],t=typeof l.target==='object'?l.target:nodeMap[l.target];
+if(!s||!t||hiddenCats.has(s.cat)||hiddenCats.has(t.cat))return;
+const hi=conn&&conn.has(s.id)&&conn.has(t.id),dim=conn&&!hi;
+const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+line.setAttribute('x1',s.x);line.setAttribute('y1',s.y);line.setAttribute('x2',t.x);line.setAttribute('y2',t.y);
+line.setAttribute('stroke',hi?'#F0C078':'rgba(255,255,255,.08)');line.setAttribute('stroke-width',hi?2:.7);line.setAttribute('opacity',dim?.12:1);
+line.style.transition='all .25s ease';svg.appendChild(line)});
+simNodes.forEach(n=>{
+if(hiddenCats.has(n.cat))return;
+const c=CAT[n.cat],isH=hoveredNode===n.id,isC=conn&&conn.has(n.id),dim=conn&&!isC,isSel=selectedNode===n.id,r=n.cat==='core'?24:n.urgent?20:17;
+const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+g.style.cursor='pointer';g.style.opacity=dim?.18:1;g.style.transition='opacity .25s';
+g.onmouseenter=()=>{hoveredNode=n.id;drawWeb()};g.onmouseleave=()=>{hoveredNode=null;drawWeb()};g.onclick=()=>{selectedNode=isSel?null:n.id;showDetail();drawWeb()};
+const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+circle.setAttribute('cx',n.x);circle.setAttribute('cy',n.y);circle.setAttribute('r',r);
+circle.setAttribute('fill',c.color+'1a');circle.setAttribute('stroke',c.color);
+circle.setAttribute('stroke-width',isSel?3:isH?2.5:1);
+if(isH||isSel)circle.setAttribute('filter','url(#glow)');
+g.appendChild(circle);
+if(n.urgent){const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');dot.setAttribute('cx',n.x+r*.65);dot.setAttribute('cy',n.y-r*.65);dot.setAttribute('r',5);dot.setAttribute('fill','#FF8C69');dot.setAttribute('stroke','#12121e');dot.setAttribute('stroke-width',2);g.appendChild(dot)}
+const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+txt.setAttribute('x',n.x);txt.setAttribute('y',n.y+r+14);txt.setAttribute('text-anchor','middle');
+txt.setAttribute('fill',dim?'#333':isH?'#ede5d8':'#a09888');txt.setAttribute('font-size','11.5');txt.setAttribute('font-family','DM Sans,sans-serif');txt.setAttribute('font-weight',isH?'600':'400');txt.style.pointerEvents='none';txt.style.transition='fill .2s';txt.textContent=n.label;
+g.appendChild(txt);svg.appendChild(g)})
+}
+function buildLegend(){
+const el=document.getElementById('legend');el.innerHTML='';
+Object.entries(CAT).forEach(([k,v])=>{
+const btn=document.createElement('button');
+const hidden=hiddenCats.has(k);
+btn.style.background=hidden?'rgba(255,255,255,.02)':v.color+'1a';btn.style.color=v.color;btn.style.opacity=hidden?.35:1;
+btn.innerHTML=`<span class="dot" style="background:${hidden?'transparent':v.color};border-color:${v.color}"></span>${v.label}`;
+btn.onclick=()=>{hiddenCats.has(k)?hiddenCats.delete(k):hiddenCats.add(k);buildLegend();drawWeb()};
+el.appendChild(btn)})
+}
+function showDetail(){
+const panel=document.getElementById('detail'),content=document.getElementById('detail-content'),hint=document.getElementById('hint');
+if(!selectedNode){panel.classList.remove('open');hint.style.display='block';return}
+hint.style.display='none';panel.classList.add('open');
+const n=nodeMap[selectedNode],c=CAT[n.cat];
+const conns=EDGES.filter(e=>e.s===n.id||e.t===n.id).map(e=>{const oId=e.s===n.id?e.t:e.s;return{other:nodeMap[oId],dir:e.s===n.id?'→':'←',tp:e.tp}}).filter(c=>c.other);
+const confNames={aeo:'AEO Summit',eo_forum:'EO Ideas Forum'};
+const statusColors={confirmed:['rgba(126,207,146,.2)','#8fd4a0'],developing:['rgba(240,192,120,.2)','#F0C078'],outstanding:['rgba(255,140,105,.3)','#FF8C69'],open:['rgba(184,168,232,.15)','#c4b6e8'],established:['rgba(126,207,146,.2)','#8fd4a0'],early:['rgba(184,168,232,.15)','#c4b6e8'],pinned:['rgba(200,188,172,.15)','#C8BCAC'],foundational:['rgba(240,192,120,.2)','#F0C078']};
+const sc=statusColors[n.status]||statusColors.open;
+let html=`<div class="cat-badge" style="background:${c.color}22;color:${c.color}">${c.label}</div>`;
+html+=`<h3>${n.label}</h3>`;
+html+=`<span class="status" style="background:${sc[0]};color:${sc[1]}">${n.status}</span>`;
+if(n.urgent)html+=`<span class="status" style="background:rgba(255,140,105,.15);color:#FF8C69">Needs attention</span>`;
+html+=`<p class="desc">${n.desc}</p>`;
+if(n.conf&&n.conf.length){html+=`<div class="section-label" style="color:#7ECF92">Tested at</div>`;n.conf.forEach(c=>html+=`<div class="conf-tag" style="background:rgba(126,207,146,.1);color:#8fd4a0">${confNames[c]||c}</div>`);html+='<br>'}
+if(conns.length){html+=`<div class="section-label" style="color:#8a8090;margin-top:12px">Connections (${conns.length})</div>`;conns.forEach(c=>{html+=`<div class="conn"><span class="dir" style="color:${CAT[c.other.cat]?.color||'#888'}">${c.dir}</span><span>${c.other.label}</span><span class="type">${c.tp}</span></div>`})}
+content.innerHTML=html
+}
+function closeDetail(){selectedNode=null;showDetail();drawWeb()}
+
+// GANTT
+function buildGantt(){
+const items=[
+{label:'Today',date:'2026-06-06',track:'milestone',done:true},
+{label:'Ryan Pierce meeting',start:'2026-06-08',end:'2026-06-08',track:'network'},
+{label:'Just Tech deadline',date:'2026-06-28',track:'milestone',urgent:true},
+{label:'Authority terminology',start:'2026-06-06',end:'2026-06-20',track:'framework',urgent:true},
+{label:'Cowork prompts 1-5',start:'2026-06-07',end:'2026-06-15',track:'build'},
+{label:'Definition of Terms database',start:'2026-06-10',end:'2026-06-20',track:'build'},
+{label:'EO Forum integration',start:'2026-06-06',end:'2026-06-18',track:'framework'},
+{label:'Just Tech draft',start:'2026-06-08',end:'2026-06-25',track:'fellowship'},
+{label:'First writing placement',start:'2026-06-20',end:'2026-07-15',track:'writing'},
+{label:'DSU memo',start:'2026-06-10',end:'2026-07-10',track:'advisory'},
+{label:'Sports deep dive',start:'2026-07-01',end:'2026-08-15',track:'build'},
+{label:'Proactive archetype map',start:'2026-06-15',end:'2026-07-01',track:'framework'},
+{label:'Interactive map v2',start:'2026-07-15',end:'2026-08-30',track:'build'}
+];
+const el=document.getElementById('gantt-content');
+const s=new Date('2026-06-01'),e=new Date('2026-09-15'),total=(e-s)/864e5;
+const dx=d=>((new Date(d)-s)/864e5/total*100);
+const tColors={milestone:'#ffffff',framework:'#F0C078',build:'#5CD6D2',fellowship:'#E8949C',writing:'#B8A8E8',network:'#7ECF92',advisory:'#72B4E8'};
+const tLabels={framework:'Framework',build:'Build',fellowship:'Fellowship',writing:'Writing',network:'Network',advisory:'Advisory'};
+let html='<div style="position:relative;margin-top:12px">';
+html+='<div style="display:flex;border-bottom:1px solid rgba(255,255,255,.06);padding-bottom:10px;margin-bottom:18px;position:relative;height:20px">';
+['Jun 2026','Jul 2026','Aug 2026','Sep 2026'].forEach((m,i)=>{html+=`<div style="position:absolute;left:${dx(['2026-06-01','2026-07-01','2026-08-01','2026-09-01'][i])}%;font-size:12px;color:#6a6270;font-weight:500">${m}</div>`});
+html+='</div>';
+html+=`<div style="position:absolute;left:${dx('2026-06-06')}%;top:30px;bottom:0;width:1.5px;background:#FF8C69;opacity:.6;z-index:5"></div>`;
+html+=`<div style="position:absolute;left:calc(${dx('2026-06-06')}% - 18px);top:20px;font-size:10px;color:#FF8C69;font-weight:600">TODAY</div>`;
+const milestones=items.filter(i=>i.track==='milestone');
+milestones.forEach(m=>{const x=dx(m.date);html+=`<div style="position:absolute;left:${x}%;top:30px;transform:translateX(-50%);z-index:6"><div style="width:9px;height:9px;background:${m.urgent?'#FF8C69':'#F0C078'};transform:rotate(45deg);margin:0 auto 5px"></div><div style="font-size:10px;color:${m.urgent?'#FF8C69':'#b8b0a4'};white-space:nowrap;font-weight:${m.urgent?'600':'400'};text-align:center">${m.label}</div></div>`});
+html+='<div style="padding-top:70px">';
+const tracks=['framework','build','fellowship','writing','advisory','network'];
+tracks.forEach(track=>{
+const ti=items.filter(i=>i.track===track);if(!ti.length)return;
+html+=`<div style="margin-bottom:22px"><div class="track-label" style="color:${tColors[track]}">${tLabels[track]}</div>`;
+ti.forEach(item=>{const l=dx(item.start),r=dx(item.end),w=Math.max(r-l,1.5);
+html+=`<div class="bar-row"><div class="bar" style="left:${l}%;width:${w}%;background:${tColors[track]}20;border:1px solid ${tColors[track]}33;color:${tColors[track]};font-weight:${item.urgent?'600':'400'}">${item.label}</div></div>`});
+html+='</div>'});
+html+='</div></div>';el.innerHTML=html
+}
+
+// CONFERENCES
+function buildConf(){
+const confs=[
+{name:'AEO State of Small Business Summit',date:'May 19, 2026',loc:'Washington, DC',
+predicted:['Substrate capture (AI + Lending panels)','Delegation capture (Coalition + Research panels)'],
+confirmed:['Substrate capture','Delegation capture','Intermediary pattern across 3+ panels'],
+surfaced:['Innovation vs survival adoption','Enhancement vs replacement','Accountability dissolution at agent layer','Human in the loop as authority checkpoint','Representation vs visibility','Legibility as structural condition','Earned privilege as misrecognition'],
+produced:['Application 2: Small Business','Application 3: Athletes build','Fintech deep dive thread','Sports deep dive']},
+{name:'Employee Ownership Ideas Forum',date:'June 2-3, 2026',loc:'Washington, DC (virtual Day 1, in-person Day 2)',
+predicted:['Authority question would appear in ownership context','Intermediary pattern would repeat'],
+confirmed:['Authority question confirmed (Thompson, Bonham, Kelly, Dog at Tech Etch)','Intermediary pattern visible at field level','Delegation capture at policy level (Bonham warning)'],
+surfaced:['Ownership without authority as failure mode','Survival mode as barrier to ownership instruments','Dual-class shares as structural authority mechanism','Co-op supply chain as non-extractive connective infrastructure','Industrial policy gap: no incentive for ownership structure','r > g framing: ownership as participation in capital returns','Institutional capital capture risk'],
+produced:['Application 4: Employee Ownership (potential)','Strengthened authority question','Liberation economics standalone confirmation']}
+];
+const el=document.getElementById('conf-content');let html='';
+confs.forEach(c=>{
+html+=`<div style="margin-bottom:40px"><h3>${c.name}</h3><div class="date" style="color:#7ECF92">${c.date}</div><div class="loc">${c.loc}</div>`;
+html+='<div class="col-grid"><div>';
+html+='<div class="col-label" style="color:#F0C078">Predicted</div>';
+c.predicted.forEach(p=>html+=`<div class="col-item" style="border-color:#F0C07844;color:#c8b89c">${p}</div>`);
+html+='</div><div>';
+html+='<div class="col-label" style="color:#7ECF92">Confirmed</div>';
+c.confirmed.forEach(p=>html+=`<div class="col-item" style="border-color:#7ECF9244;color:#8fd4a0">${p}</div>`);
+html+='</div></div>';
+html+='<div style="margin-bottom:14px"><div class="col-label" style="color:#B8A8E8">Surfaced (new)</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
+c.surfaced.forEach(s=>html+=`<span class="tag" style="background:rgba(184,168,232,.1);color:#c4b6e8">${s}</span>`);
+html+='</div></div>';
+html+='<div><div class="col-label" style="color:#5CD6D2">Produced</div>';
+c.produced.forEach(p=>html+=`<div class="col-item" style="border-color:#5CD6D244;color:#80e0dc">${p}</div>`);
+html+='</div></div>'});
+el.innerHTML=html
+}
+
+function switchView(id){
+document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+document.getElementById('view-'+id).classList.add('active');
+event.target.classList.add('active');
+if(id==='timeline')buildGantt();if(id==='conferences')buildConf()
+}
+
+drawWeb();buildLegend()
+</script>
+</body>
+</html>
